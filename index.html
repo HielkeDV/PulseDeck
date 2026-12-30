@@ -142,15 +142,17 @@ button:active,button.pressed{
 #watermark{
   position:fixed;
   left:max(18px,env(safe-area-inset-left));
-  bottom:max(10px,env(safe-area-inset-bottom));
-  z-index:2;
-  font-size:10px;
-  line-height:1;
+  bottom:max(12px,env(safe-area-inset-bottom));
+  z-index:4;
+  font-size:11px;
+  line-height:1.2;
   letter-spacing:.08em;
-  color:#ffffff36;
+  color:rgba(245,247,250,.52);
+  text-shadow:0 1px 6px rgba(0,0,0,.85);
   pointer-events:none;
   user-select:none;
   -webkit-user-select:none;
+  transform:translateZ(0);
 }
 
 /* Uitknop rechts onderin */
