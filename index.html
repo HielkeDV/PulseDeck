@@ -179,8 +179,10 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
 .q-now{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#ffffff0d;border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:6px;font-size:16px;font-weight:600}
 .q-now img{width:48px;height:48px;border-radius:8px;object-fit:cover;background:var(--surface-2)}
 .q-now small{display:block;color:var(--soft);font-weight:400;margin-top:2px}
-.slot-pick{display:flex;gap:8px;margin-top:8px}
-.slot-pick button{flex:1;min-height:44px;font-size:14px}
+.slot-pick{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.slot-pick button{flex:1;min-width:90px;min-height:46px;font-size:14px}
+.slot-pick button.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#080a06;border-color:transparent}
+.slot-pick button.danger{background:#3a161a;border-color:#ff8a8a66;color:#ffb4b4}
 </style>
 </head>
 <body>
@@ -221,6 +223,19 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
     <button id="close">Sluit</button>
   </div>
   <div id="list"></div>
+</div>
+
+<!-- Keuzemenu voor lege Grab 1-2-3 slot -->
+<div class="sheet" id="grab-type-sheet" hidden>
+  <div class="top">
+    <h2 id="grab-type-heading">Kies type voor Grab</h2>
+    <button id="grab-type-close">Sluit</button>
+  </div>
+  <p id="grab-type-desc" style="font-size:15px;color:var(--ink)">Wat wil je op deze knop zetten?</p>
+  <div class="slot-pick">
+    <button id="pick-playlist" class="primary">Playlist</button>
+    <button id="pick-track">Los nummer</button>
+  </div>
 </div>
 
 <div class="sheet" id="slot-sheet" hidden>
@@ -267,9 +282,10 @@ const I18N={
     device:'Apparaat',
     deviceHeading:'Apparaat kiezen',
     close:'Sluit',
-    searchPlaceholder:'Zoek een nummer',
+    searchPlaceholder:'Zoek een nummer of playlist',
     loading:'Laden…',
     noPlaylists:'Nog geen afspeellijsten',
+    noResults:'Geen resultaten gevonden.',
     noDevices:'Geen actieve Spotify-apparaten gevonden. Open Spotify op je telefoon, speaker of pc.',
     active:'Actief',
     nowPlaying:'Nu aan het spelen',
@@ -277,7 +293,10 @@ const I18N={
     emptyQueue:'Geen nummers in de wachtrij.',
     recentSearches:'Recent gezocht',
     grabPrefix:'Grab ',
-    grabSetHint:n=>`Tik op ★ bij Zoeken of Lijsten om Grab ${n} in te stellen.`,
+    grabTypeHeading:n=>`Grab ${n} instellen`,
+    grabTypeDesc:'Kies of je een playlist of een los nummer wilt zoeken en opslaan:',
+    pickPlaylist:'Playlist',
+    pickTrack:'Los nummer',
     grabSaved:n=>`Opgeslagen op Grab ${n}`,
     pinAria:'Zet op snelle grab',
     slotHeading:'Zet op snelle grab',
@@ -296,7 +315,9 @@ const I18N={
     prevAria:'Vorige',
     playAria:'Afspelen of pauzeren',
     nextAria:'Volgende',
-    offAria:'Zwart scherm'
+    offAria:'Zwart scherm',
+    playlistTag:'Playlist',
+    trackTag:'Los nummer'
   },
   en:{
     title:'PulseDeck',
@@ -310,9 +331,10 @@ const I18N={
     device:'Device',
     deviceHeading:'Choose device',
     close:'Close',
-    searchPlaceholder:'Search for a track',
+    searchPlaceholder:'Search for a track or playlist',
     loading:'Loading…',
     noPlaylists:'No playlists yet',
+    noResults:'No results found.',
     noDevices:'No active Spotify devices found. Open Spotify on your phone, speaker, or PC.',
     active:'Active',
     nowPlaying:'Now playing',
@@ -320,7 +342,10 @@ const I18N={
     emptyQueue:'No tracks in the queue.',
     recentSearches:'Recent searches',
     grabPrefix:'Grab ',
-    grabSetHint:n=>`Tap ★ in Search or Playlists to set Grab ${n}.`,
+    grabTypeHeading:n=>`Set Grab ${n}`,
+    grabTypeDesc:'Choose whether to search and save a playlist or a single track:',
+    pickPlaylist:'Playlist',
+    pickTrack:'Single track',
     grabSaved:n=>`Saved to Grab ${n}`,
     pinAria:'Save to quick grab',
     slotHeading:'Set quick grab',
@@ -339,7 +364,9 @@ const I18N={
     prevAria:'Previous',
     playAria:'Play or pause',
     nextAria:'Next',
-    offAria:'Black screen'
+    offAria:'Black screen',
+    playlistTag:'Playlist',
+    trackTag:'Single track'
   }
 };
 
@@ -347,6 +374,9 @@ let lang=get('lang')==='en'?'en':'nl';
 const t=()=>I18N[lang];
 let hasTrack=false;
 let playing=false,shuffled=false,pos=0,dur=0;
+let searchMode='track'; // 'track' | 'playlist'
+let targetGrabSlot=null; // 0, 1, 2 wanneer een lege grab wordt ingericht
+
 if(get('v')!=='2'){set('refresh','');set('until',0)}
 $('uri').textContent=redirect;
 $('cid').value=get('cid')||'';
@@ -362,10 +392,17 @@ function applyLang(){
   $('dev-btn').textContent=d.device;
   $('close').textContent=d.close;
   $('q').placeholder=d.searchPlaceholder;
+  $('grab-type-desc').textContent=d.grabTypeDesc;
+  $('pick-playlist').textContent=d.pickPlaylist;
+  $('pick-track').textContent=d.pickTrack;
+  $('grab-type-close').textContent=d.close;
+  if(targetGrabSlot!==null){
+    $('grab-type-heading').textContent=d.grabTypeHeading(targetGrabSlot+1);
+  }
   $('slot-heading').textContent=d.slotHeading;
   $('slot-desc').textContent=d.slotDesc;
   $('slot-close').textContent=d.close;
-  document.querySelectorAll('.slot-pick button').forEach((btn,idx)=>{
+  document.querySelectorAll('#slot-sheet .slot-pick button').forEach((btn,idx)=>{
     btn.textContent=d.slotLabel(idx+1);
   });
   $('setup-title').textContent=d.setupTitle;
@@ -481,6 +518,13 @@ function getGrabs(){
   }catch{}
   return [null,null,null];
 }
+function saveGrabToSlot(idx,item){
+  const grabs=getGrabs();
+  grabs[idx]=item;
+  set(GRAB_KEY,JSON.stringify(grabs));
+  renderGrabs();
+  $('msg').textContent=t().grabSaved(idx+1);
+}
 function renderGrabs(){
   const grabs=getGrabs();
   $('grabs').replaceChildren(...grabs.map((item,idx)=>{
@@ -491,28 +535,41 @@ function renderGrabs(){
       if(item){
         start(item.body);
       }else{
-        $('msg').textContent=t().grabSetHint(idx+1);
+        targetGrabSlot=idx;
+        $('grab-type-heading').textContent=t().grabTypeHeading(idx+1);
+        $('grab-type-sheet').hidden=false;
       }
     };
     return b;
   }));
 }
+$('grab-type-close').onclick=()=>{
+  $('grab-type-sheet').hidden=true;
+  targetGrabSlot=null;
+};
+$('pick-playlist').onclick=()=>{
+  const slot=targetGrabSlot;
+  $('grab-type-sheet').hidden=true;
+  openSearch('playlist',slot);
+};
+$('pick-track').onclick=()=>{
+  const slot=targetGrabSlot;
+  $('grab-type-sheet').hidden=true;
+  openSearch('track',slot);
+};
+
 function askSlot(name,body){
   pendingGrab={name,body};
   $('slot-item-name').textContent=name;
   $('slot-sheet').hidden=false;
 }
-document.querySelectorAll('.slot-pick button').forEach(btn=>{
+document.querySelectorAll('#slot-sheet .slot-pick button').forEach(btn=>{
   btn.onclick=()=>{
     if(!pendingGrab)return;
     const idx=Number(btn.dataset.slot);
-    const grabs=getGrabs();
-    grabs[idx]=pendingGrab;
-    set(GRAB_KEY,JSON.stringify(grabs));
-    renderGrabs();
+    saveGrabToSlot(idx,pendingGrab);
     $('slot-sheet').hidden=true;
     pendingGrab=null;
-    $('msg').textContent=t().grabSaved(idx+1);
   };
 });
 $('slot-close').onclick=()=>{$('slot-sheet').hidden=true;pendingGrab=null};
@@ -524,7 +581,16 @@ function row(name,sub,src,body,canPin=false){
   const img=new Image();img.alt='';if(src)img.src=src;
   const tEl=document.createElement('span');tEl.textContent=name;
   const m=document.createElement('small');m.textContent=sub;
-  tEl.append(m);b.append(img,tEl);b.onclick=()=>start(body);
+  tEl.append(m);b.append(img,tEl);
+  b.onclick=()=>{
+    if(targetGrabSlot!==null){
+      saveGrabToSlot(targetGrabSlot,{name,body});
+      targetGrabSlot=null;
+      $('search').hidden=true;
+      return;
+    }
+    start(body);
+  };
   wrap.append(b);
   if(canPin){
     const pin=document.createElement('button');
@@ -538,6 +604,7 @@ function row(name,sub,src,body,canPin=false){
 }
 
 $('lists').onclick=async()=>{
+  targetGrabSlot=null;
   $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent=t().playlistsHeading;$('list').textContent=t().loading;
   try{
     let all=[],path='/me/playlists?limit=50';
@@ -552,6 +619,7 @@ $('lists').onclick=async()=>{
 };
 
 $('queue-btn').onclick=async()=>{
+  targetGrabSlot=null;
   $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent=t().queue;$('list').textContent=t().loading;
   try{
     const d=await api('/me/player/queue');
@@ -585,6 +653,7 @@ $('queue-btn').onclick=async()=>{
 };
 
 $('dev-btn').onclick=async()=>{
+  targetGrabSlot=null;
   $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent=t().deviceHeading;$('list').textContent=t().loading;
   try{
     const {devices}=await api('/me/player/devices');
@@ -612,8 +681,20 @@ $('dev-btn').onclick=async()=>{
   }catch(e){$('search').hidden=true;fail(e)}
 };
 
-$('find').onclick=()=>{$('search').hidden=false;$('q').hidden=false;$('sheet-title').hidden=true;$('q').value='';showRecent();$('q').focus()};
-$('close').onclick=()=>{$('search').hidden=true};
+function openSearch(mode='track',slot=null){
+  searchMode=mode;
+  targetGrabSlot=slot;
+  $('search').hidden=false;
+  $('q').hidden=false;
+  $('sheet-title').hidden=true;
+  $('q').placeholder=mode==='playlist'?t().playlistsHeading:t().searchPlaceholder;
+  $('q').value='';
+  showRecent();
+  $('q').focus();
+}
+
+$('find').onclick=()=>openSearch('track',null);
+$('close').onclick=()=>{targetGrabSlot=null;$('search').hidden=true};
 
 let wait;
 $('q').oninput=()=>{
@@ -621,8 +702,27 @@ $('q').oninput=()=>{
   wait=setTimeout(async()=>{
     const q=$('q').value.trim(); if(!q)return showRecent();
     try{
-      const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q));
-      $('list').replaceChildren(...d.tracks.items.map(tItem=>track({name:tItem.name,sub:tItem.artists.map(x=>x.name).join(', '),img:tItem.album.images.at(-1)?.url,uri:tItem.uri})));
+      if(searchMode==='playlist'){
+        const d=await api('/search?type=playlist&limit=10&q='+encodeURIComponent(q));
+        const items=(d?.playlists?.items||[]).filter(Boolean);
+        if(!items.length){$('list').textContent=t().noResults;return}
+        $('list').replaceChildren(...items.map(p=>playlistRow({
+          name:p.name,
+          sub:(p.owner?.display_name||'')+' • '+t().playlistTag,
+          img:p.images?.[0]?.url,
+          uri:p.uri
+        })));
+      }else{
+        const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q));
+        const items=(d?.tracks?.items||[]).filter(Boolean);
+        if(!items.length){$('list').textContent=t().noResults;return}
+        $('list').replaceChildren(...items.map(tItem=>track({
+          name:tItem.name,
+          sub:tItem.artists.map(x=>x.name).join(', '),
+          img:tItem.album.images.at(-1)?.url,
+          uri:tItem.uri
+        })));
+      }
     }catch(e){$('search').hidden=true;fail(e)}
   },400);
 };
@@ -639,6 +739,11 @@ function remember(){
 }
 function track(tItem){
   const wrap=row(tItem.name,tItem.sub,tItem.img,{uris:[tItem.uri]},true);
+  wrap.querySelector('.hit').addEventListener('click',remember);
+  return wrap;
+}
+function playlistRow(p){
+  const wrap=row(p.name,p.sub,p.img,{context_uri:p.uri},true);
   wrap.querySelector('.hit').addEventListener('click',remember);
   return wrap;
 }
