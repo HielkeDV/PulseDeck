@@ -39,7 +39,7 @@ main{display:flex;flex-direction:column;align-items:center;justify-content:cente
 h1{font-size:24px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 p{color:var(--soft);margin-top:5px;line-height:1.35;font-size:15px}
 progress{
-  width:100%;height:7px;margin-top:14px;
+  width:100%;height:7px;margin-top:16px;
   appearance:none;-webkit-appearance:none;
   border-radius:99px;overflow:hidden;cursor:pointer;
 }
@@ -47,22 +47,8 @@ progress::-webkit-progress-bar{background:#ffffff24;border-radius:99px}
 progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent-2),var(--accent));border-radius:99px}
 .time{display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
 
-/* Compacte live visualizer op het hoofdscherm */
-#viz-wrap{
-  width:100%;
-  height:36px;
-  margin-top:10px;
-  border-radius:10px;
-  background:#00000044;
-  border:1px solid var(--border);
-  overflow:hidden;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-}
-#viz{width:100%;height:100%;display:block}
-
-.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.row{display:flex;justify-content:center;gap:10px;flex-wrap:nowrap;margin-top:14px}
+.row.nav{margin-top:10px;gap:8px}
 button,input{font:inherit;color:var(--ink);border:1px solid var(--border);border-radius:14px;background:#1c2029cc}
 button{
   min-width:48px;min-height:48px;padding:0 13px;font-size:15px;font-weight:600;
@@ -70,21 +56,37 @@ button{
   transition:transform .12s ease, background .15s ease, border-color .15s ease, color .15s ease;
 }
 button:active{transform:scale(.95)}
+.row.controls button{min-width:64px;min-height:52px;font-size:19px}
 #play{
   background:linear-gradient(135deg,var(--accent),var(--accent-2));
-  color:#080a06;border-color:transparent;min-width:58px;font-size:18px;
+  color:#080a06;border-color:transparent;min-width:74px;font-size:20px;
 }
-#eq-btn.active{
-  border-color:var(--accent);
-  color:var(--accent);
-  background:#c8ff001a;
+.row.nav button{flex:1;min-width:0;min-height:44px;font-size:14px;padding:0 8px}
+
+/* Uitknop rechts onderin */
+#off{
+  position:fixed;
+  right:max(18px,env(safe-area-inset-right));
+  bottom:max(16px,env(safe-area-inset-bottom));
+  z-index:2;
+  min-width:48px;
+  min-height:48px;
+  padding:0;
+  border-radius:50%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#1c2029cc;
+  border:1px solid var(--border);
+  box-shadow:0 6px 20px #00000066;
 }
+
 input{width:100%;padding:13px 14px;font-size:16px;background:var(--surface-2)}
 input:focus{outline:none;border-color:var(--accent)}
 
 @media(orientation:landscape){
   main{flex-direction:row;gap:30px}
-  #art{width:min(38vw,78vh)}
+  #art{width:min(40vw,82vh)}
 }
 
 .sheet{
@@ -112,67 +114,11 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
 }
 #black{position:fixed;inset:0;background:#000;z-index:5}
 #black[hidden]{display:none}
-#msg{font-size:13px;min-height:18px;color:#ff8a8a}
-
-/* Equalizer-paneel */
-#eq-panel{overflow-y:auto;z-index:4}
-.eq-viz-box{
-  width:100%;height:78px;border-radius:14px;
-  background:#0a0c10;border:1px solid var(--border);
-  overflow:hidden;flex-shrink:0;
-}
-#eq-viz{width:100%;height:100%;display:block}
-.eq-presets{
-  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex-shrink:0;
-}
-.preset-btn{
-  min-height:40px;padding:0 6px;font-size:13px;font-weight:600;
-  border-radius:11px;background:var(--surface-2);color:var(--soft);
-  border:1px solid var(--border);
-}
-.preset-btn.active{
-  background:linear-gradient(135deg,#c8ff0028,#39ff8822);
-  color:var(--accent);
-  border-color:var(--accent);
-}
-.eq-bands{
-  display:flex;flex-direction:column;gap:12px;
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:16px;
-  padding:14px;
-}
-.eq-band{
-  display:grid;
-  grid-template-columns:82px 1fr 56px;
-  align-items:center;
-  gap:10px;
-}
-.eq-label{font-size:13px;font-weight:600;color:var(--ink)}
-.eq-label small{display:block;font-size:11px;font-weight:400;color:var(--soft)}
-.eq-val{
-  text-align:right;font-size:13px;font-weight:700;
-  font-variant-numeric:tabular-nums;color:var(--accent);
-}
-input[type="range"].eq-slider{
-  -webkit-appearance:none;appearance:none;
-  width:100%;height:6px;padding:0;border:0;border-radius:99px;
-  background:#2a303c;outline:none;
-}
-input[type="range"].eq-slider::-webkit-slider-thumb{
-  -webkit-appearance:none;appearance:none;
-  width:22px;height:22px;border-radius:50%;
-  background:linear-gradient(135deg,var(--accent),var(--accent-2));
-  border:2px solid #090a0c;
-  box-shadow:0 0 10px #c8ff0066;
-  cursor:pointer;
-}
-.eq-note{
-  font-size:12px;color:var(--soft);line-height:1.4;
-  background:#ffffff09;border:1px solid var(--border);
-  border-radius:12px;padding:10px 12px;
-}
-.eq-note strong{color:var(--accent-2)}
+#msg{font-size:13px;min-height:18px;color:#ff8a8a;margin-top:8px}
+.q-label{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);padding:10px 4px 4px}
+.q-now{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#ffffff0d;border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:6px;font-size:16px;font-weight:600}
+.q-now img{width:50px;height:50px;border-radius:8px;object-fit:cover;background:var(--surface-2)}
+.q-now small{display:block;color:var(--soft);font-weight:400;margin-top:2px}
 </style>
 </head>
 <body>
@@ -185,45 +131,29 @@ input[type="range"].eq-slider::-webkit-slider-thumb{
     <p id="artist">Open Spotify en start een nummer</p>
     <progress id="bar" max="1" value="0"></progress>
     <div class="time"><span id="now">0:00</span><span id="end">0:00</span></div>
-    <div id="viz-wrap" aria-label="Visuele equalizer">
-      <canvas id="viz"></canvas>
-    </div>
-    <div class="row">
+    <div class="row controls">
       <button id="prev" aria-label="Vorige">⏮︎</button>
       <button id="play" aria-label="Afspelen of pauzeren">⏯︎</button>
       <button id="next" aria-label="Volgende">⏭︎</button>
-      <button id="eq-btn" aria-label="Equalizer">EQ</button>
+    </div>
+    <div class="row nav">
       <button id="find">Zoeken</button>
       <button id="lists">Afspeellijsten</button>
-      <button id="off" aria-label="Zwart scherm"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="vertical-align:middle"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></button>
+      <button id="queue-btn">Wachtrij</button>
     </div>
     <p id="msg" role="status"></p>
   </div>
 </main>
 
-<div class="sheet" id="search" hidden>
-  <div class="top"><input id="q" type="search" placeholder="Zoek een nummer"><button id="close">Sluit</button></div>
-  <div id="list"></div>
-</div>
+<button id="off" aria-label="Zwart scherm"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="vertical-align:middle"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></button>
 
-<div class="sheet" id="eq-panel" hidden>
+<div class="sheet" id="search" hidden>
   <div class="top">
-    <h2>Equalizer</h2>
-    <button id="eq-close">Sluit</button>
+    <input id="q" type="search" placeholder="Zoek een nummer">
+    <h2 id="sheet-title" hidden>Wachtrij</h2>
+    <button id="close">Sluit</button>
   </div>
-  <div class="eq-viz-box">
-    <canvas id="eq-viz"></canvas>
-  </div>
-  <div class="eq-presets" id="eq-presets">
-    <button class="preset-btn" data-preset="uptempo">Uptempo</button>
-    <button class="preset-btn" data-preset="hardtechno">Hard Techno</button>
-    <button class="preset-btn" data-preset="bassboost">Bass Boost</button>
-    <button class="preset-btn" data-preset="flat">Flat</button>
-  </div>
-  <div class="eq-bands" id="eq-bands"></div>
-  <p class="eq-note">
-    <strong>Let op:</strong> De Spotify Web API biedt geen toegang tot het audiosignaal of een externe equalizer. Deze 6-bands EQ en visualizer zijn daarom <strong>puur visueel</strong>: de balken reageren animerend wanneer Spotify afspeelt op basis van jouw gekozen dB-curve, maar passen het echte Spotify-geluid niet aan.
-  </p>
+  <div id="list"></div>
 </div>
 
 <div class="sheet" id="setup" hidden>
@@ -323,7 +253,7 @@ function row(name,sub,src,body){
   return b;
 }
 $('lists').onclick=async()=>{
-  $('search').hidden=false;$('q').hidden=true;$('list').textContent='Laden…';
+  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent='Afspeellijsten';$('list').textContent='Laden…';
   try{
     let all=[],path='/me/playlists?limit=50';
     while(path){
@@ -335,7 +265,38 @@ $('lists').onclick=async()=>{
     if(!all.length)$('list').textContent='Nog geen afspeellijsten';
   }catch(e){$('search').hidden=true;fail(e)}
 };
-$('find').onclick=()=>{$('search').hidden=false;$('q').hidden=false;$('q').value='';showRecent();$('q').focus()};
+$('queue-btn').onclick=async()=>{
+  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent='Wachtrij';$('list').textContent='Laden…';
+  try{
+    const d=await api('/me/player/queue');
+    const nodes=[];
+    if(d?.currently_playing){
+      const cur=d.currently_playing;
+      const lbl=document.createElement('div');lbl.className='q-label';lbl.textContent='Nu aan het spelen';
+      const box=document.createElement('div');box.className='q-now';
+      const img=new Image();img.alt='';const src=(cur.album?.images||cur.images||[]).at(-1)?.url;if(src)img.src=src;
+      const t=document.createElement('span');t.textContent=cur.name;
+      const m=document.createElement('small');m.textContent=cur.artists?cur.artists.map(a=>a.name).join(', '):cur.show?.name||'';
+      t.append(m);box.append(img,t);
+      nodes.push(lbl,box);
+    }
+    const up=(d?.queue||[]).filter(Boolean);
+    if(up.length){
+      const lbl2=document.createElement('div');lbl2.className='q-label';lbl2.textContent='Hierna in wachtrij';
+      nodes.push(lbl2,...up.map(item=>row(
+        item.name,
+        item.artists?item.artists.map(a=>a.name).join(', '):item.show?.name||'',
+        (item.album?.images||item.images||[]).at(-1)?.url,
+        {uris:[item.uri]}
+      )));
+    }else{
+      const empty=document.createElement('p');empty.textContent='Geen nummers in de wachtrij.';empty.style.padding='8px 4px';
+      nodes.push(empty);
+    }
+    $('list').replaceChildren(...nodes);
+  }catch(e){$('search').hidden=true;fail(e)}
+};
+$('find').onclick=()=>{$('search').hidden=false;$('q').hidden=false;$('sheet-title').hidden=true;$('q').value='';showRecent();$('q').focus()};
 $('close').onclick=()=>{$('search').hidden=true};
 
 let wait;
@@ -375,202 +336,6 @@ function showRecent(){
 }
 $('q').onchange=remember;
 $('close').addEventListener('click',remember);
-
-/* ---- EQUALIZER (6 BANDS, PRESETS & LOCALSTORAGE) ---- */
-const EQ_KEY='eq_settings_v1';
-const EQ_BANDS=[
-  {id:'sub',name:'Sub Bass',hz:'40 Hz'},
-  {id:'bass',name:'Bass',hz:'120 Hz'},
-  {id:'lowmid',name:'Low Mid',hz:'350 Hz'},
-  {id:'mid',name:'Mid',hz:'1 kHz'},
-  {id:'highmid',name:'High Mid',hz:'4 kHz'},
-  {id:'treble',name:'Treble',hz:'12 kHz'}
-];
-const EQ_PRESETS={
-  uptempo:[10,8,-2,2,6,8],
-  hardtechno:[9,7,2,-1,5,6],
-  bassboost:[11,9,3,0,-1,-1],
-  flat:[0,0,0,0,0,0]
-};
-
-let eqValues=[0,0,0,0,0,0];
-let activePreset='flat';
-
-function loadEq(){
-  try{
-    const raw=get(EQ_KEY);
-    if(raw){
-      const parsed=JSON.parse(raw);
-      if(Array.isArray(parsed.values)&&parsed.values.length===6){
-        eqValues=parsed.values.map(v=>Math.max(-12,Math.min(12,Number(v)||0)));
-      }
-      if(typeof parsed.preset==='string')activePreset=parsed.preset;
-    }
-  }catch{}
-}
-function saveEq(){
-  set(EQ_KEY,JSON.stringify({values:eqValues,preset:activePreset}));
-}
-function fmtDb(v){
-  return (v>0?'+':'')+v+' dB';
-}
-function updatePresetButtons(){
-  document.querySelectorAll('.preset-btn').forEach(btn=>{
-    btn.classList.toggle('active',btn.dataset.preset===activePreset);
-  });
-}
-function renderEqBands(){
-  const wrap=$('eq-bands');
-  wrap.replaceChildren(...EQ_BANDS.map((band,idx)=>{
-    const rowEl=document.createElement('div');
-    rowEl.className='eq-band';
-
-    const label=document.createElement('div');
-    label.className='eq-label';
-    label.textContent=band.name;
-    const hz=document.createElement('small');
-    hz.textContent=band.hz;
-    label.append(hz);
-
-    const slider=document.createElement('input');
-    slider.type='range';
-    slider.className='eq-slider';
-    slider.min='-12';
-    slider.max='12';
-    slider.step='1';
-    slider.value=String(eqValues[idx]);
-    slider.id='eq-slider-'+band.id;
-    slider.setAttribute('aria-label',band.name);
-
-    const val=document.createElement('div');
-    val.className='eq-val';
-    val.id='eq-val-'+band.id;
-    val.textContent=fmtDb(eqValues[idx]);
-
-    slider.oninput=()=>{
-      eqValues[idx]=Number(slider.value);
-      val.textContent=fmtDb(eqValues[idx]);
-      activePreset='custom';
-      updatePresetButtons();
-      saveEq();
-    };
-
-    rowEl.append(label,slider,val);
-    return rowEl;
-  }));
-}
-function applyPreset(name){
-  const preset=EQ_PRESETS[name];
-  if(!preset)return;
-  eqValues=[...preset];
-  activePreset=name;
-  EQ_BANDS.forEach((band,idx)=>{
-    const slider=$('eq-slider-'+band.id);
-    const val=$('eq-val-'+band.id);
-    if(slider)slider.value=String(eqValues[idx]);
-    if(val)val.textContent=fmtDb(eqValues[idx]);
-  });
-  updatePresetButtons();
-  saveEq();
-}
-
-document.querySelectorAll('.preset-btn').forEach(btn=>{
-  btn.onclick=()=>applyPreset(btn.dataset.preset);
-});
-$('eq-btn').onclick=()=>{
-  const open=$('eq-panel').hidden;
-  $('eq-panel').hidden=!open;
-  $('eq-btn').classList.toggle('active',open);
-  if(open)sizeCanvases();
-};
-$('eq-close').onclick=()=>{
-  $('eq-panel').hidden=true;
-  $('eq-btn').classList.remove('active');
-};
-
-loadEq();
-renderEqBands();
-updatePresetButtons();
-
-/* ---- VISUELE EQUALIZER (CANVAS) ---- */
-const vizCanvas=$('viz'),vizCtx=vizCanvas.getContext('2d');
-const eqCanvas=$('eq-viz'),eqCtx=eqCanvas.getContext('2d');
-const BAR_COUNT=24;
-const barHeights=new Array(BAR_COUNT).fill(0.08);
-
-function sizeCanvas(c){
-  const rect=c.getBoundingClientRect();
-  if(!rect.width||!rect.height)return;
-  const dpr=Math.min(window.devicePixelRatio||1,2);
-  c.width=Math.round(rect.width*dpr);
-  c.height=Math.round(rect.height*dpr);
-}
-function sizeCanvases(){
-  sizeCanvas(vizCanvas);
-  sizeCanvas(eqCanvas);
-}
-window.addEventListener('resize',sizeCanvases);
-sizeCanvases();
-
-function eqGainAt(normX){
-  const scaled=normX*(EQ_BANDS.length-1);
-  const i=Math.floor(scaled);
-  const f=scaled-i;
-  const a=eqValues[i]??0;
-  const b=eqValues[Math.min(EQ_BANDS.length-1,i+1)]??a;
-  return (a+(b-a)*f+12)/24; // 0..1
-}
-
-function drawViz(ctx,canvas,t){
-  const w=canvas.width,h=canvas.height;
-  if(!w||!h)return;
-  ctx.clearRect(0,0,w,h);
-
-  const gap=Math.max(2,Math.floor(w*0.008));
-  const barW=(w-gap*(BAR_COUNT+1))/BAR_COUNT;
-
-  const grad=ctx.createLinearGradient(0,h,0,0);
-  grad.addColorStop(0,'#39ff88');
-  grad.addColorStop(0.55,'#a8ff1a');
-  grad.addColorStop(1,'#e6ff00');
-
-  for(let i=0;i<BAR_COUNT;i++){
-    const nx=i/(BAR_COUNT-1);
-    const curve=0.35+eqGainAt(nx)*0.65;
-    let target=0.06+curve*0.06;
-    if(playing&&!document.hidden){
-      const wave1=Math.sin(t*0.0065+i*0.55)*0.5+0.5;
-      const wave2=Math.sin(t*0.011-i*0.9)*0.5+0.5;
-      const kick=Math.pow(Math.sin(t*0.0042)*0.5+0.5,3)*(1-nx*0.65);
-      target=Math.min(0.96,Math.max(0.08,(wave1*0.42+wave2*0.26+kick*0.55)*curve));
-    }
-    barHeights[i]+=(target-barHeights[i])*(playing?0.22:0.08);
-    const bh=Math.max(3,barHeights[i]*(h-4));
-    const x=gap+i*(barW+gap);
-    const y=h-bh-2;
-    ctx.fillStyle=grad;
-    ctx.beginPath();
-    if(ctx.roundRect){
-      ctx.roundRect(x,y,barW,bh,Math.min(4,barW/2));
-    }else{
-      ctx.rect(x,y,barW,bh);
-    }
-    ctx.fill();
-  }
-}
-
-function animate(t){
-  if(!$('black').hidden){
-    requestAnimationFrame(animate);
-    return;
-  }
-  drawViz(vizCtx,vizCanvas,t);
-  if(!$('eq-panel').hidden){
-    drawViz(eqCtx,eqCanvas,t);
-  }
-  requestAnimationFrame(animate);
-}
-requestAnimationFrame(animate);
 
 /* ---- WAKE LOCK & INIT ---- */
 async function awake(){try{await navigator.wakeLock.request('screen')}catch{}}
