@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<title>PulseDeck</title>
+<title>PulseDeck (v3)</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -237,8 +237,13 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
 .grab-btn{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #ambient{position:fixed;inset:0;z-index:2}
 #ambient[hidden]{display:none}
-body.art-only .info,body.art-only #lang-btn,body.art-only #off{display:none}
-body.art-only #art{width:min(86vw,86vh)}
+body.art-only #lang-btn,body.art-only #off{display:none}
+body.art-only main{flex-direction:column;justify-content:center;gap:18px}
+body.art-only #art{width:min(74vw,62vh)}
+body.art-only .info{max-width:min(82vw,520px)}
+body.art-only .info > :not(h1):not(p):not(progress):not(.time){display:none}
+body.art-only h1{font-size:clamp(22px,3.6vw,34px)}
+body.art-only p{font-size:clamp(15px,2.2vw,20px)}
 #saver{position:fixed;inset:0;z-index:6;background:#000}
 #saver[hidden]{display:none}
 #saver span{position:absolute;left:0;top:0;font-size:34px;font-weight:600;color:#666;font-variant-numeric:tabular-nums;white-space:nowrap;user-select:none;will-change:transform;transition:color .25s ease}
