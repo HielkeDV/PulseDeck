@@ -49,9 +49,33 @@ progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent-2
 .vol-row{display:flex;align-items:center;gap:8px;margin-top:10px}
 .vol-row[hidden]{display:none}
 .vol-icon{font-size:13px;color:var(--soft);user-select:none;flex-shrink:0}
-#vol{flex:1;height:6px;appearance:none;-webkit-appearance:none;border-radius:99px;overflow:hidden;cursor:pointer;background:transparent}
-#vol::-webkit-progress-bar{background:#ffffff24;border-radius:99px}
-#vol::-webkit-progress-value{background:linear-gradient(90deg,var(--accent-2),var(--accent));border-radius:99px}
+#vol{
+  flex:1;height:28px;appearance:none;-webkit-appearance:none;
+  background:transparent;cursor:pointer;touch-action:none;
+  --vol-pct:50%;
+}
+#vol::-webkit-slider-runnable-track{
+  height:7px;border-radius:99px;
+  background:linear-gradient(90deg,var(--accent-2) 0%,var(--accent) var(--vol-pct),#ffffff24 var(--vol-pct));
+}
+#vol::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:20px;height:20px;border-radius:50%;
+  margin-top:-6.5px;
+  background:var(--ink);
+  border:2px solid var(--accent);
+  box-shadow:0 2px 8px #00000088;
+}
+#vol::-moz-range-track{
+  height:7px;border-radius:99px;
+  background:linear-gradient(90deg,var(--accent-2) 0%,var(--accent) var(--vol-pct),#ffffff24 var(--vol-pct));
+}
+#vol::-moz-range-thumb{
+  width:20px;height:20px;border-radius:50%;
+  background:var(--ink);
+  border:2px solid var(--accent);
+  box-shadow:0 2px 8px #00000088;
+}
 #vol-val{font-size:12px;color:var(--soft);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
 
 .row{display:flex;justify-content:center;gap:8px;flex-wrap:nowrap;margin-top:12px}
@@ -222,7 +246,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
     <div class="time"><span id="now">0:00</span><span id="end">0:00</span></div>
     <div class="vol-row" id="vol-row" hidden>
       <span class="vol-icon" aria-hidden="true">🔊</span>
-      <progress id="vol" max="100" value="50" aria-label="Volume"></progress>
+      <input id="vol" type="range" min="0" max="100" step="1" value="50" aria-label="Volume">
       <span id="vol-val">--%</span>
     </div>
     <div class="row controls">
@@ -550,10 +574,9 @@ async function refresh(){
     const dev=d?.device;
     const canVol=Boolean(dev && dev.supports_volume!==false && typeof dev.volume_percent==='number');
     $('vol-row').hidden=!canVol;
-    if(canVol){
+    if(canVol && !volDragging){
       const v=Math.max(0,Math.min(100,Math.round(dev.volume_percent)));
-      $('vol').value=v;
-      $('vol-val').textContent=v+'%';
+      setVolUI(v);
     }
     pos=d.progress_ms;dur=i.duration_ms;show();
     $('play').textContent=playing?'⏸︎':'▶︎';
@@ -597,14 +620,42 @@ $('bar').onclick=e=>{
   pos=Math.round((e.clientX-b.left)/b.width*dur);show();
   act('/me/player/seek?position_ms='+pos,'PUT');
 };
-$('vol').onclick=e=>{
-  const b=$('vol').getBoundingClientRect();
-  const ratio=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));
-  const v=Math.round(ratio*100);
-  $('vol').value=v;
-  $('vol-val').textContent=v+'%';
+let volDragging=false,volSendTimer=null,pendingVol=null;
+function setVolUI(v){
+  const clamped=Math.max(0,Math.min(100,Math.round(v)));
+  const el=$('vol');
+  el.value=clamped;
+  el.style.setProperty('--vol-pct',clamped+'%');
+  $('vol-val').textContent=clamped+'%';
+}
+function sendVolume(v){
+  pendingVol=Math.max(0,Math.min(100,Math.round(v)));
+  clearTimeout(volSendTimer);
+  volSendTimer=setTimeout(()=>{
+    const target=pendingVol;
+    pendingVol=null;
+    act('/me/player/volume?volume_percent='+target,'PUT');
+  },140);
+}
+const volEl=$('vol');
+volEl.addEventListener('pointerdown',()=>{volDragging=true});
+volEl.addEventListener('input',e=>{
+  const v=Number(e.target.value);
+  setVolUI(v);
+  sendVolume(v);
+});
+const finishVolDrag=()=>{
+  if(!volDragging)return;
+  volDragging=false;
+  const v=Number(volEl.value);
+  setVolUI(v);
+  clearTimeout(volSendTimer);
   act('/me/player/volume?volume_percent='+v,'PUT');
 };
+volEl.addEventListener('pointerup',finishVolDrag);
+volEl.addEventListener('pointercancel',finishVolDrag);
+volEl.addEventListener('change',finishVolDrag);
+setVolUI(50);
 async function start(body){
   $('search').hidden=true;
   try{
