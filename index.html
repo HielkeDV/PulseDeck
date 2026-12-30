@@ -36,11 +36,15 @@ input{width:100%;padding:14px;font-size:17px}
 .hit small{display:block;color:var(--soft)}
 #setup{overflow-y:auto}
 code{word-break:break-all;user-select:all;-webkit-user-select:all}
+#clock{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));font-size:28px;font-weight:600;font-variant-numeric:tabular-nums}
+#black{position:fixed;inset:0;background:#000;z-index:5}
+#black[hidden]{display:none}
 </style>
 </head>
 <body>
 <div id="bg"></div>
 <main>
+  <div id="clock"></div>
   <img id="art" alt="">
   <div class="info">
     <h1 id="title">Niets aan het spelen</h1>
@@ -53,6 +57,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all}
       <button id="next" aria-label="Volgende">⏭︎</button>
       <button id="find">Zoeken</button>
       <button id="lists">Afspeellijsten</button>
+      <button id="off" aria-label="Zwart scherm"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="vertical-align:middle"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></button>
     </div>
     <p id="msg" role="status"></p>
   </div>
@@ -69,6 +74,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all}
   <input id="cid" placeholder="Client ID" autocapitalize="off" autocorrect="off">
   <button id="login">Inloggen bij Spotify</button>
 </div>
+<div id="black" hidden></div>
 <script>
 const $=id=>document.getElementById(id);
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
@@ -167,20 +173,46 @@ $('lists').onclick=async()=>{
     if(!all.length)$('list').textContent='Nog geen afspeellijsten';
   }catch(e){$('search').hidden=true;fail(e)}
 };
-$('find').onclick=()=>{$('search').hidden=false;$('q').hidden=false;$('q').value='';$('list').replaceChildren();$('q').focus()};
+$('find').onclick=()=>{$('search').hidden=false;$('q').hidden=false;$('q').value='';showRecent();$('q').focus()};
 $('close').onclick=()=>{$('search').hidden=true};
 
 let wait;
 $('q').oninput=()=>{
   clearTimeout(wait);
   wait=setTimeout(async()=>{
-    const q=$('q').value.trim(); if(!q)return $('list').replaceChildren();
+    const q=$('q').value.trim(); if(!q)return showRecent();
     try{
       const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q));
-      $('list').replaceChildren(...d.tracks.items.map(t=>row(t.name,t.artists.map(x=>x.name).join(', '),t.album.images.at(-1)?.url,{uris:[t.uri]})));
+      $('list').replaceChildren(...d.tracks.items.map(t=>track({name:t.name,sub:t.artists.map(x=>x.name).join(', '),img:t.album.images.at(-1)?.url,uri:t.uri})));
     }catch(e){$('search').hidden=true;fail(e)}
   },400);
 };
+
+const clock=()=>{$('clock').textContent=new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})};
+clock();setInterval(clock,1000);
+$('off').onclick=()=>{$('black').hidden=false};
+$('black').onclick=()=>{$('black').hidden=true};
+
+function recent(){try{return JSON.parse(get('searches'))||[]}catch{return []}}
+function remember(){
+  const q=$('q').value.trim();
+  if(q&&!$('q').hidden)set('searches',JSON.stringify([q,...recent().filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,15)));
+}
+function track(t){
+  const b=row(t.name,t.sub,t.img,{uris:[t.uri]});
+  b.addEventListener('click',remember);
+  return b;
+}
+function showRecent(){
+  const h=document.createElement('p');h.textContent=recent().length?'Recent gezocht':'';
+  $('list').replaceChildren(h,...recent().map(q=>{
+    const b=document.createElement('button');b.className='hit';b.textContent=q;
+    b.onclick=()=>{$('q').value=q;$('q').oninput()};
+    return b;
+  }));
+}
+$('q').onchange=remember;
+$('close').addEventListener('click',remember);
 
 async function awake(){try{await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){awake();refresh()}});
