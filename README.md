@@ -3,7 +3,7 @@
 PulseDeck is a dark, mobile-first Spotify controller built as a single-file web app (`index.html`) with PKCE login, NL/EN switching, track and album search, device switching, and 3 customizable **Quick Grabs** (long-press with confirmation to remove).
 
 ### Recommended devices
-A **laptop or PC** is recommended for the initial Spotify Developer setup and Client ID configuration, though daily playback and **Quick Grabs** also work on a **phone** (add to Home Screen for a full-screen feel).
+A **laptop or PC** is recommended for the initial Spotify Developer setup and Client ID configuration, PulseDeck is designed to run on a phone but it will also work on pc and laptops.
 
 ## How to set up Spotify and run it on another device
 
