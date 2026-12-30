@@ -47,6 +47,7 @@ progress::-webkit-progress-bar{background:#ffffff24;border-radius:99px}
 progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent-2),var(--accent));border-radius:99px}
 .time{display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
 .vol-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.vol-row[hidden]{display:none}
 .vol-icon{font-size:13px;color:var(--soft);user-select:none;flex-shrink:0}
 #vol{flex:1;height:6px;appearance:none;-webkit-appearance:none;border-radius:99px;overflow:hidden;cursor:pointer;background:transparent}
 #vol::-webkit-progress-bar{background:#ffffff24;border-radius:99px}
@@ -219,7 +220,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
     <p id="artist">Open Spotify en start een nummer</p>
     <progress id="bar" max="1" value="0"></progress>
     <div class="time"><span id="now">0:00</span><span id="end">0:00</span></div>
-    <div class="vol-row">
+    <div class="vol-row" id="vol-row" hidden>
       <span class="vol-icon" aria-hidden="true">🔊</span>
       <progress id="vol" max="100" value="50" aria-label="Volume"></progress>
       <span id="vol-val">--%</span>
@@ -546,8 +547,11 @@ async function refresh(){
     $('title').textContent=i.name;
     $('artist').textContent=i.artists?i.artists.map(a=>a.name).join(', '):i.show?.name||'';
     if($('art').getAttribute('src')!==img){$('art').src=img;$('bg').style.backgroundImage=`url("${img}")`}
-    if(typeof d?.device?.volume_percent==='number'){
-      const v=Math.max(0,Math.min(100,Math.round(d.device.volume_percent)));
+    const dev=d?.device;
+    const canVol=Boolean(dev && dev.supports_volume!==false && typeof dev.volume_percent==='number');
+    $('vol-row').hidden=!canVol;
+    if(canVol){
+      const v=Math.max(0,Math.min(100,Math.round(dev.volume_percent)));
       $('vol').value=v;
       $('vol-val').textContent=v+'%';
     }
