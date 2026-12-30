@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<title>Spotify-scherm</title>
+<title>PulseDeck</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -75,6 +75,39 @@ button:active{transform:scale(.95)}
   border-radius:11px;background:#ffffff0f;color:var(--soft);
 }
 .grab-btn.filled{color:var(--ink);border-color:#c8ff0055}
+
+/* Taalknop linksboven */
+#lang-btn{
+  position:fixed;
+  left:max(18px,env(safe-area-inset-left));
+  top:max(10px,env(safe-area-inset-top));
+  z-index:2;
+  min-width:46px;
+  min-height:34px;
+  padding:0 10px;
+  border-radius:99px;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:.04em;
+  background:#1c2029cc;
+  border:1px solid var(--border);
+  color:var(--accent);
+}
+
+/* Piepklein watermark linksonder */
+#watermark{
+  position:fixed;
+  left:max(18px,env(safe-area-inset-left));
+  bottom:max(10px,env(safe-area-inset-bottom));
+  z-index:2;
+  font-size:10px;
+  line-height:1;
+  letter-spacing:.08em;
+  color:#ffffff36;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
 
 /* Uitknop rechts onderin */
 #off{
@@ -152,6 +185,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
 </head>
 <body>
 <div id="bg"></div>
+<button id="lang-btn" type="button" aria-label="Taal wisselen">EN</button>
 <main>
   <div id="clock"></div>
   <img id="art" alt="">
@@ -177,6 +211,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
   </div>
 </main>
 
+<div id="watermark" aria-hidden="true">HielkeDV</div>
 <button id="off" aria-label="Zwart scherm"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="vertical-align:middle"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></button>
 
 <div class="sheet" id="search" hidden>
@@ -190,23 +225,23 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
 
 <div class="sheet" id="slot-sheet" hidden>
   <div class="top">
-    <h2>Zet op snelle grab</h2>
+    <h2 id="slot-heading">Zet op snelle grab</h2>
     <button id="slot-close">Sluit</button>
   </div>
   <p id="slot-item-name" style="font-size:16px;color:var(--ink)"></p>
-  <p>Kies welke knop je wilt overschrijven:</p>
+  <p id="slot-desc">Kies welke knop je wilt overschrijven:</p>
   <div class="slot-pick">
-    <button data-slot="0">Plek 1</button>
-    <button data-slot="1">Plek 2</button>
-    <button data-slot="2">Plek 3</button>
+    <button data-slot="0"></button>
+    <button data-slot="1"></button>
+    <button data-slot="2"></button>
   </div>
 </div>
 
 <div class="sheet" id="setup" hidden>
-  <h1>Verbind met Spotify</h1>
-  <p>Zet in je Spotify-app op developer.spotify.com deze Redirect URI:</p>
+  <h1 id="setup-title">Verbind met Spotify</h1>
+  <p id="setup-uri-label">Zet in je Spotify-app op developer.spotify.com deze Redirect URI:</p>
   <p><code id="uri"></code></p>
-  <p>Plak daarna hier je Client ID.</p>
+  <p id="setup-cid-label">Plak daarna hier je Client ID.</p>
   <input id="cid" placeholder="Client ID" autocapitalize="off" autocorrect="off">
   <button id="login">Inloggen bij Spotify</button>
 </div>
@@ -218,15 +253,148 @@ const $=id=>document.getElementById(id);
 const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
 const set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 const redirect=location.origin+location.pathname;
+
+const I18N={
+  nl:{
+    title:'PulseDeck',
+    toggleLabel:'EN',
+    nothingPlaying:'Niets aan het spelen',
+    openSpotify:'Open Spotify en start een nummer',
+    search:'Zoeken',
+    lists:'Lijsten',
+    playlistsHeading:'Afspeellijsten',
+    queue:'Wachtrij',
+    device:'Apparaat',
+    deviceHeading:'Apparaat kiezen',
+    close:'Sluit',
+    searchPlaceholder:'Zoek een nummer',
+    loading:'Laden…',
+    noPlaylists:'Nog geen afspeellijsten',
+    noDevices:'Geen actieve Spotify-apparaten gevonden. Open Spotify op je telefoon, speaker of pc.',
+    active:'Actief',
+    nowPlaying:'Nu aan het spelen',
+    nextInQueue:'Hierna in wachtrij',
+    emptyQueue:'Geen nummers in de wachtrij.',
+    recentSearches:'Recent gezocht',
+    grabPrefix:'Grab ',
+    grabSetHint:n=>`Tik op ★ bij Zoeken of Lijsten om Grab ${n} in te stellen.`,
+    grabSaved:n=>`Opgeslagen op Grab ${n}`,
+    pinAria:'Zet op snelle grab',
+    slotHeading:'Zet op snelle grab',
+    slotDesc:'Kies welke knop je wilt overschrijven:',
+    slotLabel:n=>`Plek ${n}`,
+    setupTitle:'Verbind met Spotify',
+    setupUriLabel:'Zet in je Spotify-app op developer.spotify.com deze Redirect URI:',
+    setupCidLabel:'Plak daarna hier je Client ID.',
+    login:'Inloggen bij Spotify',
+    loginFailed:'Inloggen mislukt',
+    noDeviceErr:'Geen apparaat gevonden. Open Spotify, speel even iets en kom terug.',
+    forbiddenErr:'Spotify weigert dit. Controleer of je Premium hebt.',
+    apiErr:s=>'Spotify-fout '+s,
+    locale:'nl-NL',
+    shufAria:'Shuffle',
+    prevAria:'Vorige',
+    playAria:'Afspelen of pauzeren',
+    nextAria:'Volgende',
+    offAria:'Zwart scherm'
+  },
+  en:{
+    title:'PulseDeck',
+    toggleLabel:'NL',
+    nothingPlaying:'Nothing playing',
+    openSpotify:'Open Spotify and start a track',
+    search:'Search',
+    lists:'Playlists',
+    playlistsHeading:'Playlists',
+    queue:'Queue',
+    device:'Device',
+    deviceHeading:'Choose device',
+    close:'Close',
+    searchPlaceholder:'Search for a track',
+    loading:'Loading…',
+    noPlaylists:'No playlists yet',
+    noDevices:'No active Spotify devices found. Open Spotify on your phone, speaker, or PC.',
+    active:'Active',
+    nowPlaying:'Now playing',
+    nextInQueue:'Next in queue',
+    emptyQueue:'No tracks in the queue.',
+    recentSearches:'Recent searches',
+    grabPrefix:'Grab ',
+    grabSetHint:n=>`Tap ★ in Search or Playlists to set Grab ${n}.`,
+    grabSaved:n=>`Saved to Grab ${n}`,
+    pinAria:'Save to quick grab',
+    slotHeading:'Set quick grab',
+    slotDesc:'Choose which slot to overwrite:',
+    slotLabel:n=>`Slot ${n}`,
+    setupTitle:'Connect to Spotify',
+    setupUriLabel:'Add this Redirect URI to your Spotify app on developer.spotify.com:',
+    setupCidLabel:'Then paste your Client ID below.',
+    login:'Log in with Spotify',
+    loginFailed:'Login failed',
+    noDeviceErr:'No device found. Open Spotify, play something briefly, and come back.',
+    forbiddenErr:'Spotify refused this. Check if you have Premium.',
+    apiErr:s=>'Spotify error '+s,
+    locale:'en-US',
+    shufAria:'Shuffle',
+    prevAria:'Previous',
+    playAria:'Play or pause',
+    nextAria:'Next',
+    offAria:'Black screen'
+  }
+};
+
+let lang=get('lang')==='en'?'en':'nl';
+const t=()=>I18N[lang];
+let hasTrack=false;
 let playing=false,shuffled=false,pos=0,dur=0;
 if(get('v')!=='2'){set('refresh','');set('until',0)}
 $('uri').textContent=redirect;
 $('cid').value=get('cid')||'';
 
+function applyLang(){
+  const d=t();
+  document.documentElement.lang=lang;
+  document.title=d.title;
+  $('lang-btn').textContent=d.toggleLabel;
+  $('find').textContent=d.search;
+  $('lists').textContent=d.lists;
+  $('queue-btn').textContent=d.queue;
+  $('dev-btn').textContent=d.device;
+  $('close').textContent=d.close;
+  $('q').placeholder=d.searchPlaceholder;
+  $('slot-heading').textContent=d.slotHeading;
+  $('slot-desc').textContent=d.slotDesc;
+  $('slot-close').textContent=d.close;
+  document.querySelectorAll('.slot-pick button').forEach((btn,idx)=>{
+    btn.textContent=d.slotLabel(idx+1);
+  });
+  $('setup-title').textContent=d.setupTitle;
+  $('setup-uri-label').textContent=d.setupUriLabel;
+  $('setup-cid-label').textContent=d.setupCidLabel;
+  $('login').textContent=d.login;
+  $('shuf').setAttribute('aria-label',d.shufAria);
+  $('prev').setAttribute('aria-label',d.prevAria);
+  $('play').setAttribute('aria-label',d.playAria);
+  $('next').setAttribute('aria-label',d.nextAria);
+  $('off').setAttribute('aria-label',d.offAria);
+  if(!hasTrack){
+    $('title').textContent=d.nothingPlaying;
+    $('artist').textContent=d.openSpotify;
+  }
+  renderGrabs();
+  clock();
+}
+
+$('lang-btn').onclick=()=>{
+  lang=lang==='nl'?'en':'nl';
+  set('lang',lang);
+  applyLang();
+};
+
 async function token(params){
   const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:get('cid'),...params})});
   const d=await r.json();
-  if(!r.ok){ if(d.error==='invalid_grant'){set('refresh','');$('setup').hidden=false} throw new Error(d.error_description||'Inloggen mislukt') }
+  if(!r.ok){ if(d.error==='invalid_grant'){set('refresh','');$('setup').hidden=false} throw new Error(d.error_description||t().loginFailed) }
   set('access',d.access_token);set('until',Date.now()+(d.expires_in-60)*1000);
   if(d.refresh_token)set('refresh',d.refresh_token);
 }
@@ -243,12 +411,12 @@ async function api(path,method='GET',body){
   if(Date.now()>+get('until'))await token({grant_type:'refresh_token',refresh_token:get('refresh')});
   const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+get('access')},body:body&&JSON.stringify(body)});
   if(!r.ok){
-    if(r.status===404)throw new Error('Geen apparaat gevonden. Open Spotify, speel even iets en kom terug.');
-    if(r.status===403)throw new Error('Spotify weigert dit. Controleer of je Premium hebt.');
-    throw new Error('Spotify-fout '+r.status);
+    if(r.status===404)throw new Error(t().noDeviceErr);
+    if(r.status===403)throw new Error(t().forbiddenErr);
+    throw new Error(t().apiErr(r.status));
   }
-  const t=await r.text();
-  try{return JSON.parse(t)}catch{return null}
+  const tResp=await r.text();
+  try{return JSON.parse(tResp)}catch{return null}
 }
 const fail=e=>{$('msg').textContent=e.message};
 
@@ -266,6 +434,7 @@ async function refresh(){
     updateShuffleVisibility(d?.context);
     $('shuf').classList.toggle('active',shuffled);
     const i=d?.item; if(!i)return;
+    hasTrack=true;
     const img=(i.album?.images||i.images||[])[0]?.url||'';
     $('title').textContent=i.name;
     $('artist').textContent=i.artists?i.artists.map(a=>a.name).join(', '):i.show?.name||'';
@@ -317,12 +486,12 @@ function renderGrabs(){
   $('grabs').replaceChildren(...grabs.map((item,idx)=>{
     const b=document.createElement('button');
     b.className='grab-btn'+(item?' filled':'');
-    b.textContent=item?item.name:'+ Grab '+(idx+1);
+    b.textContent=item?item.name:'+ '+t().grabPrefix+(idx+1);
     b.onclick=()=>{
       if(item){
         start(item.body);
       }else{
-        $('msg').textContent='Tik op ★ bij Zoeken of Lijsten om Grab '+(idx+1)+' in te stellen.';
+        $('msg').textContent=t().grabSetHint(idx+1);
       }
     };
     return b;
@@ -343,26 +512,25 @@ document.querySelectorAll('.slot-pick button').forEach(btn=>{
     renderGrabs();
     $('slot-sheet').hidden=true;
     pendingGrab=null;
-    $('msg').textContent='Opgeslagen op Grab '+(idx+1);
+    $('msg').textContent=t().grabSaved(idx+1);
   };
 });
 $('slot-close').onclick=()=>{$('slot-sheet').hidden=true;pendingGrab=null};
-renderGrabs();
 
 function row(name,sub,src,body,canPin=false){
   const wrap=document.createElement('div');
   wrap.className='hit-wrap';
   const b=document.createElement('button');b.className='hit';
   const img=new Image();img.alt='';if(src)img.src=src;
-  const t=document.createElement('span');t.textContent=name;
+  const tEl=document.createElement('span');tEl.textContent=name;
   const m=document.createElement('small');m.textContent=sub;
-  t.append(m);b.append(img,t);b.onclick=()=>start(body);
+  tEl.append(m);b.append(img,tEl);b.onclick=()=>start(body);
   wrap.append(b);
   if(canPin){
     const pin=document.createElement('button');
     pin.className='pin-btn';
     pin.textContent='★';
-    pin.setAttribute('aria-label','Zet op snelle grab');
+    pin.setAttribute('aria-label',t().pinAria);
     pin.onclick=()=>askSlot(name,body);
     wrap.append(pin);
   }
@@ -370,7 +538,7 @@ function row(name,sub,src,body,canPin=false){
 }
 
 $('lists').onclick=async()=>{
-  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent='Afspeellijsten';$('list').textContent='Laden…';
+  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent=t().playlistsHeading;$('list').textContent=t().loading;
   try{
     let all=[],path='/me/playlists?limit=50';
     while(path){
@@ -379,28 +547,28 @@ $('lists').onclick=async()=>{
       path=d.next&&d.next.split('/v1')[1];
     }
     $('list').replaceChildren(...all.map(p=>row(p.name,p.owner?.display_name||'',p.images?.[0]?.url,{context_uri:p.uri},true)));
-    if(!all.length)$('list').textContent='Nog geen afspeellijsten';
+    if(!all.length)$('list').textContent=t().noPlaylists;
   }catch(e){$('search').hidden=true;fail(e)}
 };
 
 $('queue-btn').onclick=async()=>{
-  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent='Wachtrij';$('list').textContent='Laden…';
+  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent=t().queue;$('list').textContent=t().loading;
   try{
     const d=await api('/me/player/queue');
     const nodes=[];
     if(d?.currently_playing){
       const cur=d.currently_playing;
-      const lbl=document.createElement('div');lbl.className='q-label';lbl.textContent='Nu aan het spelen';
+      const lbl=document.createElement('div');lbl.className='q-label';lbl.textContent=t().nowPlaying;
       const box=document.createElement('div');box.className='q-now';
       const img=new Image();img.alt='';const src=(cur.album?.images||cur.images||[]).at(-1)?.url;if(src)img.src=src;
-      const t=document.createElement('span');t.textContent=cur.name;
+      const tEl=document.createElement('span');tEl.textContent=cur.name;
       const m=document.createElement('small');m.textContent=cur.artists?cur.artists.map(a=>a.name).join(', '):cur.show?.name||'';
-      t.append(m);box.append(img,t);
+      tEl.append(m);box.append(img,tEl);
       nodes.push(lbl,box);
     }
     const up=(d?.queue||[]).filter(Boolean);
     if(up.length){
-      const lbl2=document.createElement('div');lbl2.className='q-label';lbl2.textContent='Hierna in wachtrij';
+      const lbl2=document.createElement('div');lbl2.className='q-label';lbl2.textContent=t().nextInQueue;
       nodes.push(lbl2,...up.map(item=>row(
         item.name,
         item.artists?item.artists.map(a=>a.name).join(', '):item.show?.name||'',
@@ -409,7 +577,7 @@ $('queue-btn').onclick=async()=>{
         true
       )));
     }else{
-      const empty=document.createElement('p');empty.textContent='Geen nummers in de wachtrij.';empty.style.padding='8px 4px';
+      const empty=document.createElement('p');empty.textContent=t().emptyQueue;empty.style.padding='8px 4px';
       nodes.push(empty);
     }
     $('list').replaceChildren(...nodes);
@@ -417,11 +585,11 @@ $('queue-btn').onclick=async()=>{
 };
 
 $('dev-btn').onclick=async()=>{
-  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent='Apparaat kiezen';$('list').textContent='Laden…';
+  $('search').hidden=false;$('q').hidden=true;$('sheet-title').hidden=false;$('sheet-title').textContent=t().deviceHeading;$('list').textContent=t().loading;
   try{
     const {devices}=await api('/me/player/devices');
     if(!devices?.length){
-      $('list').textContent='Geen actieve Spotify-apparaten gevonden. Open Spotify op je telefoon, speaker of pc.';
+      $('list').textContent=t().noDevices;
       return;
     }
     $('list').replaceChildren(...devices.map(dev=>{
@@ -430,7 +598,7 @@ $('dev-btn').onclick=async()=>{
       const info=document.createElement('span');
       info.textContent=dev.name;
       const sub=document.createElement('small');
-      sub.textContent=dev.type+(dev.is_active?' • Actief':'');
+      sub.textContent=dev.type+(dev.is_active?' • '+t().active:'');
       info.append(sub);
       const badge=document.createElement('span');
       badge.textContent=dev.is_active?'●':'○';
@@ -454,13 +622,13 @@ $('q').oninput=()=>{
     const q=$('q').value.trim(); if(!q)return showRecent();
     try{
       const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q));
-      $('list').replaceChildren(...d.tracks.items.map(t=>track({name:t.name,sub:t.artists.map(x=>x.name).join(', '),img:t.album.images.at(-1)?.url,uri:t.uri})));
+      $('list').replaceChildren(...d.tracks.items.map(tItem=>track({name:tItem.name,sub:tItem.artists.map(x=>x.name).join(', '),img:tItem.album.images.at(-1)?.url,uri:tItem.uri})));
     }catch(e){$('search').hidden=true;fail(e)}
   },400);
 };
 
-const clock=()=>{$('clock').textContent=new Date().toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'})};
-clock();setInterval(clock,1000);
+const clock=()=>{$('clock').textContent=new Date().toLocaleTimeString(t().locale,{hour:'2-digit',minute:'2-digit'})};
+setInterval(clock,1000);
 $('off').onclick=()=>{$('black').hidden=false};
 $('black').onclick=()=>{$('black').hidden=true};
 
@@ -469,13 +637,13 @@ function remember(){
   const q=$('q').value.trim();
   if(q&&!$('q').hidden)set('searches',JSON.stringify([q,...recent().filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,15)));
 }
-function track(t){
-  const wrap=row(t.name,t.sub,t.img,{uris:[t.uri]},true);
+function track(tItem){
+  const wrap=row(tItem.name,tItem.sub,tItem.img,{uris:[tItem.uri]},true);
   wrap.querySelector('.hit').addEventListener('click',remember);
   return wrap;
 }
 function showRecent(){
-  const h=document.createElement('p');h.textContent=recent().length?'Recent gezocht':'';
+  const h=document.createElement('p');h.textContent=recent().length?t().recentSearches:'';
   $('list').replaceChildren(h,...recent().map(q=>{
     const b=document.createElement('button');b.className='hit';b.textContent=q;
     b.onclick=()=>{$('q').value=q;$('q').oninput()};
@@ -489,6 +657,8 @@ $('close').addEventListener('click',remember);
 async function awake(){try{await navigator.wakeLock.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){awake();refresh()}});
 document.addEventListener('click',awake);
+
+applyLang();
 
 (async()=>{
   awake();
