@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Spotify-scherm</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--soft:#ffffffa8;--panel:#17161c}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,system-ui,sans-serif;overflow:hidden}
+#bg{position:fixed;inset:-60px;background:center/cover;filter:blur(50px) brightness(.4)}
+main,.sheet{position:fixed;inset:0;padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+#art{width:min(82vw,48vh);aspect-ratio:1;border-radius:14px;object-fit:cover;background:var(--panel)}
+.info{width:100%;min-width:0;max-width:440px;text-align:center}
+h1{font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+p{color:var(--soft);margin-top:6px;line-height:1.4}
+progress{width:100%;height:8px;margin-top:18px;appearance:none;-webkit-appearance:none}
+progress::-webkit-progress-bar{background:#ffffff33}
+progress::-webkit-progress-value{background:#fff}
+.time{display:flex;justify-content:space-between;color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:18px}
+button,input{font:inherit;color:var(--ink);border:0;border-radius:12px;background:#ffffff1f}
+button{min-width:52px;min-height:52px;padding:0 12px;font-size:17px}
+input{width:100%;padding:14px;font-size:17px}
+@media(orientation:landscape){main{flex-direction:row;gap:36px}#art{width:min(42vw,86vh)}}
+.sheet{background:var(--panel);display:flex;flex-direction:column;gap:12px;z-index:2}
+.sheet[hidden]{display:none}
+.top{display:flex;gap:8px;justify-content:flex-end}
+#q[hidden]{display:none}
+#list{overflow-y:auto;flex:1}
+.hit{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:none;padding:6px 0;font-size:16px}
+.hit img{width:52px;height:52px;border-radius:6px}
+.hit small{display:block;color:var(--soft)}
+#setup{overflow-y:auto}
+code{word-break:break-all;user-select:all;-webkit-user-select:all}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<main>
+  <img id="art" alt="">
+  <div class="info">
+    <h1 id="title">Niets aan het spelen</h1>
+    <p id="artist">Open Spotify en start een nummer</p>
+    <progress id="bar" max="1" value="0"></progress>
+    <div class="time"><span id="now">0:00</span><span id="end">0:00</span></div>
+    <div class="row">
+      <button id="prev" aria-label="Vorige">⏮︎</button>
+      <button id="play" aria-label="Afspelen of pauzeren">⏯︎</button>
+      <button id="next" aria-label="Volgende">⏭︎</button>
+      <button id="find">Zoeken</button>
+      <button id="lists">Afspeellijsten</button>
+    </div>
+    <p id="msg" role="status"></p>
+  </div>
+</main>
+<div class="sheet" id="search" hidden>
+  <div class="top"><input id="q" type="search" placeholder="Zoek een nummer"><button id="close">Sluit</button></div>
+  <div id="list"></div>
+</div>
+<div class="sheet" id="setup" hidden>
+  <h1>Verbind met Spotify</h1>
+  <p>Zet in je Spotify-app op developer.spotify.com deze Redirect URI:</p>
+  <p><code id="uri"></code></p>
+  <p>Plak daarna hier je Client ID.</p>
+  <input id="cid" placeholder="Client ID" autocapitalize="off" autocorrect="off">
+  <button id="login">Inloggen bij Spotify</button>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
+const set=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const redirect=location.origin+location.pathname;
+let playing=false,pos=0,dur=0;
+if(get('v')!=='2'){set('refresh','');set('until',0)}
+$('uri').textContent=redirect;
+$('cid').value=get('cid')||'';
+
+async function token(params){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',body:new URLSearchParams({client_id:get('cid'),...params})});
+  const d=await r.json();
+  if(!r.ok){ if(d.error==='invalid_grant'){set('refresh','');$('setup').hidden=false} throw new Error(d.error_description||'Inloggen mislukt') }
+  set('access',d.access_token);set('until',Date.now()+(d.expires_in-60)*1000);
+  if(d.refresh_token)set('refresh',d.refresh_token);
+}
+$('login').onclick=async()=>{
+  const id=$('cid').value.trim(); if(!id)return;
+  set('cid',id);set('v','2');
+  const v=[...crypto.getRandomValues(new Uint8Array(48))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  set('verifier',v);
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
+  const c=btoa(String.fromCharCode(...new Uint8Array(h))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:id,response_type:'code',redirect_uri:redirect,code_challenge_method:'S256',code_challenge:c,scope:'user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative'});
+};
+async function api(path,method='GET',body){
+  if(Date.now()>+get('until'))await token({grant_type:'refresh_token',refresh_token:get('refresh')});
+  const r=await fetch('https://api.spotify.com/v1'+path,{method,headers:{Authorization:'Bearer '+get('access')},body:body&&JSON.stringify(body)});
+  if(!r.ok){
+    if(r.status===404)throw new Error('Geen apparaat gevonden. Open Spotify, speel even iets en kom terug.');
+    if(r.status===403)throw new Error('Spotify weigert dit. Controleer of je Premium hebt.');
+    throw new Error('Spotify-fout '+r.status);
+  }
+  const t=await r.text();
+  try{return JSON.parse(t)}catch{return null}
+}
+const fail=e=>{$('msg').textContent=e.message};
+
+async function refresh(){
+  if(!get('refresh')||document.hidden)return;
+  try{
+    const d=await api('/me/player?additional_types=track,episode');
+    playing=!!d?.is_playing;
+    const i=d?.item; if(!i)return;
+    const img=(i.album?.images||i.images||[])[0]?.url||'';
+    $('title').textContent=i.name;
+    $('artist').textContent=i.artists?i.artists.map(a=>a.name).join(', '):i.show?.name||'';
+    if($('art').getAttribute('src')!==img){$('art').src=img;$('bg').style.backgroundImage=`url("${img}")`}
+    pos=d.progress_ms;dur=i.duration_ms;show();
+    $('play').textContent=playing?'⏸︎':'▶︎';
+    $('msg').textContent='';
+  }catch(e){fail(e)}
+}
+async function act(path,method,body){
+  try{await api(path,method,body);setTimeout(refresh,600)}catch(e){fail(e)}
+}
+$('play').onclick=()=>act('/me/player/'+(playing?'pause':'play'),'PUT');
+$('next').onclick=()=>act('/me/player/next','POST');
+$('prev').onclick=()=>act('/me/player/previous','POST');
+const fmt=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+function show(){$('bar').value=dur?pos/dur:0;$('now').textContent=fmt(pos);$('end').textContent=fmt(dur)}
+setInterval(()=>{if(playing&&pos<dur){pos=Math.min(dur,pos+1000);show()}},1000);
+$('bar').onclick=e=>{
+  if(!dur)return;
+  const b=$('bar').getBoundingClientRect();
+  pos=Math.round((e.clientX-b.left)/b.width*dur);show();
+  act('/me/player/seek?position_ms='+pos,'PUT');
+};
+async function start(body){
+  $('search').hidden=true;
+  try{
+    const {devices}=await api('/me/player/devices');
+    const dev=devices.find(x=>x.is_active)||devices[0];
+    await act('/me/player/play'+(dev?'?device_id='+dev.id:''),'PUT',body);
+  }catch(e){fail(e)}
+}
+function row(name,sub,src,body){
+  const b=document.createElement('button');b.className='hit';
+  const img=new Image();img.alt='';if(src)img.src=src;
+  const t=document.createElement('span');t.textContent=name;
+  const m=document.createElement('small');m.textContent=sub;
+  t.append(m);b.append(img,t);b.onclick=()=>start(body);
+  return b;
+}
+$('lists').onclick=async()=>{
+  $('search').hidden=false;$('q').hidden=true;$('list').textContent='Laden…';
+  try{
+    let all=[],path='/me/playlists?limit=50';
+    while(path){
+      const d=await api(path);
+      all.push(...d.items.filter(Boolean));
+      path=d.next&&d.next.split('/v1')[1];
+    }
+    $('list').replaceChildren(...all.map(p=>row(p.name,p.owner?.display_name||'',p.images?.[0]?.url,{context_uri:p.uri})));
+    if(!all.length)$('list').textContent='Nog geen afspeellijsten';
+  }catch(e){$('search').hidden=true;fail(e)}
+};
+$('find').onclick=()=>{$('search').hidden=false;$('q').hidden=false;$('q').value='';$('list').replaceChildren();$('q').focus()};
+$('close').onclick=()=>{$('search').hidden=true};
+
+let wait;
+$('q').oninput=()=>{
+  clearTimeout(wait);
+  wait=setTimeout(async()=>{
+    const q=$('q').value.trim(); if(!q)return $('list').replaceChildren();
+    try{
+      const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q));
+      $('list').replaceChildren(...d.tracks.items.map(t=>row(t.name,t.artists.map(x=>x.name).join(', '),t.album.images.at(-1)?.url,{uris:[t.uri]})));
+    }catch(e){$('search').hidden=true;fail(e)}
+  },400);
+};
+
+async function awake(){try{await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){awake();refresh()}});
+document.addEventListener('click',awake);
+
+(async()=>{
+  awake();
+  const code=new URLSearchParams(location.search).get('code');
+  if(code){
+    history.replaceState(null,'',redirect);
+    try{await token({grant_type:'authorization_code',code,redirect_uri:redirect,code_verifier:get('verifier')})}catch(e){fail(e)}
+  }
+  $('setup').hidden=!!get('refresh');
+  refresh();setInterval(refresh,3000);
+})();
+</script>
+</body>
+</html>
