@@ -182,7 +182,6 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
 .slot-pick{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .slot-pick button{flex:1;min-width:90px;min-height:46px;font-size:14px}
 .slot-pick button.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#080a06;border-color:transparent}
-.slot-pick button.danger{background:#3a161a;border-color:#ff8a8a66;color:#ffb4b4}
 </style>
 </head>
 <body>
@@ -225,7 +224,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
   <div id="list"></div>
 </div>
 
-<!-- Keuzemenu voor lege Grab 1-2-3 slot -->
+<!-- Keuzemenu voor lege Grab 1-2-3 slot: Album of Los nummer -->
 <div class="sheet" id="grab-type-sheet" hidden>
   <div class="top">
     <h2 id="grab-type-heading">Kies type voor Grab</h2>
@@ -233,7 +232,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
   </div>
   <p id="grab-type-desc" style="font-size:15px;color:var(--ink)">Wat wil je op deze knop zetten?</p>
   <div class="slot-pick">
-    <button id="pick-playlist" class="primary">Playlist</button>
+    <button id="pick-album" class="primary">Album</button>
     <button id="pick-track">Los nummer</button>
   </div>
 </div>
@@ -278,11 +277,12 @@ const I18N={
     search:'Zoeken',
     lists:'Lijsten',
     playlistsHeading:'Afspeellijsten',
+    albumSearchPlaceholder:'Zoek een album',
     queue:'Wachtrij',
     device:'Apparaat',
     deviceHeading:'Apparaat kiezen',
     close:'Sluit',
-    searchPlaceholder:'Zoek een nummer of playlist',
+    searchPlaceholder:'Zoek een nummer',
     loading:'Laden…',
     noPlaylists:'Nog geen afspeellijsten',
     noResults:'Geen resultaten gevonden.',
@@ -294,8 +294,8 @@ const I18N={
     recentSearches:'Recent gezocht',
     grabPrefix:'Grab ',
     grabTypeHeading:n=>`Grab ${n} instellen`,
-    grabTypeDesc:'Kies of je een playlist of een los nummer wilt zoeken en opslaan:',
-    pickPlaylist:'Playlist',
+    grabTypeDesc:'Kies of je een album of een los nummer wilt zoeken en opslaan:',
+    pickAlbum:'Album',
     pickTrack:'Los nummer',
     grabSaved:n=>`Opgeslagen op Grab ${n}`,
     pinAria:'Zet op snelle grab',
@@ -316,7 +316,7 @@ const I18N={
     playAria:'Afspelen of pauzeren',
     nextAria:'Volgende',
     offAria:'Zwart scherm',
-    playlistTag:'Playlist',
+    albumTag:'Album',
     trackTag:'Los nummer'
   },
   en:{
@@ -327,11 +327,12 @@ const I18N={
     search:'Search',
     lists:'Playlists',
     playlistsHeading:'Playlists',
+    albumSearchPlaceholder:'Search for an album',
     queue:'Queue',
     device:'Device',
     deviceHeading:'Choose device',
     close:'Close',
-    searchPlaceholder:'Search for a track or playlist',
+    searchPlaceholder:'Search for a track',
     loading:'Loading…',
     noPlaylists:'No playlists yet',
     noResults:'No results found.',
@@ -343,8 +344,8 @@ const I18N={
     recentSearches:'Recent searches',
     grabPrefix:'Grab ',
     grabTypeHeading:n=>`Set Grab ${n}`,
-    grabTypeDesc:'Choose whether to search and save a playlist or a single track:',
-    pickPlaylist:'Playlist',
+    grabTypeDesc:'Choose whether to search and save an album or a single track:',
+    pickAlbum:'Album',
     pickTrack:'Single track',
     grabSaved:n=>`Saved to Grab ${n}`,
     pinAria:'Save to quick grab',
@@ -365,7 +366,7 @@ const I18N={
     playAria:'Play or pause',
     nextAria:'Next',
     offAria:'Black screen',
-    playlistTag:'Playlist',
+    albumTag:'Album',
     trackTag:'Single track'
   }
 };
@@ -374,7 +375,7 @@ let lang=get('lang')==='en'?'en':'nl';
 const t=()=>I18N[lang];
 let hasTrack=false;
 let playing=false,shuffled=false,pos=0,dur=0;
-let searchMode='track'; // 'track' | 'playlist'
+let searchMode='track'; // 'track' | 'album'
 let targetGrabSlot=null; // 0, 1, 2 wanneer een lege grab wordt ingericht
 
 if(get('v')!=='2'){set('refresh','');set('until',0)}
@@ -391,9 +392,9 @@ function applyLang(){
   $('queue-btn').textContent=d.queue;
   $('dev-btn').textContent=d.device;
   $('close').textContent=d.close;
-  $('q').placeholder=d.searchPlaceholder;
+  $('q').placeholder=searchMode==='album'?d.albumSearchPlaceholder:d.searchPlaceholder;
   $('grab-type-desc').textContent=d.grabTypeDesc;
-  $('pick-playlist').textContent=d.pickPlaylist;
+  $('pick-album').textContent=d.pickAlbum;
   $('pick-track').textContent=d.pickTrack;
   $('grab-type-close').textContent=d.close;
   if(targetGrabSlot!==null){
@@ -547,10 +548,10 @@ $('grab-type-close').onclick=()=>{
   $('grab-type-sheet').hidden=true;
   targetGrabSlot=null;
 };
-$('pick-playlist').onclick=()=>{
+$('pick-album').onclick=()=>{
   const slot=targetGrabSlot;
   $('grab-type-sheet').hidden=true;
-  openSearch('playlist',slot);
+  openSearch('album',slot);
 };
 $('pick-track').onclick=()=>{
   const slot=targetGrabSlot;
@@ -687,7 +688,7 @@ function openSearch(mode='track',slot=null){
   $('search').hidden=false;
   $('q').hidden=false;
   $('sheet-title').hidden=true;
-  $('q').placeholder=mode==='playlist'?t().playlistsHeading:t().searchPlaceholder;
+  $('q').placeholder=mode==='album'?t().albumSearchPlaceholder:t().searchPlaceholder;
   $('q').value='';
   showRecent();
   $('q').focus();
@@ -700,17 +701,18 @@ let wait;
 $('q').oninput=()=>{
   clearTimeout(wait);
   wait=setTimeout(async()=>{
-    const q=$('q').value.trim(); if(!q)return showRecent();
+    const raw=$('q').value.trim(); if(!raw)return showRecent();
+    const q=raw.replace(/&/g,' ').replace(/\s+/g,' ').trim();
     try{
-      if(searchMode==='playlist'){
-        const d=await api('/search?type=playlist&limit=10&q='+encodeURIComponent(q));
-        const items=(d?.playlists?.items||[]).filter(Boolean);
+      if(searchMode==='album'){
+        const d=await api('/search?type=album&limit=10&q='+encodeURIComponent(q));
+        const items=(d?.albums?.items||[]).filter(Boolean);
         if(!items.length){$('list').textContent=t().noResults;return}
-        $('list').replaceChildren(...items.map(p=>playlistRow({
-          name:p.name,
-          sub:(p.owner?.display_name||'')+' • '+t().playlistTag,
-          img:p.images?.[0]?.url,
-          uri:p.uri
+        $('list').replaceChildren(...items.map(a=>albumRow({
+          name:a.name,
+          sub:(a.artists?.map(x=>x.name).join(', ')||'')+' • '+t().albumTag,
+          img:a.images?.[0]?.url||a.images?.at(-1)?.url,
+          uri:a.uri
         })));
       }else{
         const d=await api('/search?type=track&limit=10&q='+encodeURIComponent(q));
@@ -742,8 +744,8 @@ function track(tItem){
   wrap.querySelector('.hit').addEventListener('click',remember);
   return wrap;
 }
-function playlistRow(p){
-  const wrap=row(p.name,p.sub,p.img,{context_uri:p.uri},true);
+function albumRow(a){
+  const wrap=row(a.name,a.sub,a.img,{context_uri:a.uri},true);
   wrap.querySelector('.hit').addEventListener('click',remember);
   return wrap;
 }
