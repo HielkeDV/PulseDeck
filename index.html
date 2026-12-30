@@ -235,6 +235,13 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
 .mode-tabs button{flex:1;min-height:36px;font-size:13px;border-radius:10px;background:#ffffff0f;color:var(--soft)}
 .mode-tabs button.active{color:#080a06;background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent}
 .grab-btn{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#ambient{position:fixed;inset:0;z-index:2}
+#ambient[hidden]{display:none}
+body.art-only .info,body.art-only #lang-btn,body.art-only #off{display:none}
+body.art-only #art{width:min(86vw,86vh)}
+#saver{position:fixed;inset:0;z-index:6;background:#000}
+#saver[hidden]{display:none}
+#saver span{position:absolute;left:45%;top:42%;font-size:34px;font-weight:600;color:#555;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -270,7 +277,7 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
   </div>
 </main>
 
-<div id="watermark" aria-hidden="true">HielkeDV</div>
+<div id="watermark" aria-hidden="true">HielkeDV · PulseDeck</div>
 <button id="off" aria-label="Zwart scherm"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="vertical-align:middle"><path d="M12 3v9M6.6 6.6a8 8 0 1 0 10.8 0"/></svg></button>
 
 <div class="sheet" id="search" hidden>
@@ -335,7 +342,9 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
   <button id="login">Inloggen bij Spotify</button>
 </div>
 
+<div id="ambient" hidden></div>
 <div id="black" hidden></div>
+<div id="saver" hidden><span id="saver-clock"></span></div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -970,6 +979,19 @@ function remember(){
 function track(tItem){
   const wrap=row(tItem.name,tItem.sub,tItem.img,{context_uri:tItem.album,offset:{uri:tItem.uri}},true);
   wrap.querySelector('.hit').addEventListener('click',remember);
+  if(targetGrabSlot===null){
+    const add=document.createElement('button');
+    add.className='pin-btn';add.textContent='+';
+    add.setAttribute('aria-label',lang==='nl'?'Aan wachtrij toevoegen':'Add to queue');
+    add.onclick=async()=>{
+      remember();
+      try{
+        await api('/me/player/queue?uri='+encodeURIComponent(tItem.uri),'POST');
+        add.textContent='✓';setTimeout(()=>add.textContent='+',1500);
+      }catch(e){$('search').hidden=true;fail(e)}
+    };
+    wrap.append(add);
+  }
   return wrap;
 }
 function albumRow(a){
@@ -987,6 +1009,45 @@ function showRecent(){
 }
 $('q').onchange=remember;
 $('close').addEventListener('click',remember);
+
+/* ---- ALLEEN-HOES-STAND ---- */
+let idleTimer=null;
+function resetIdle(){
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(()=>{
+    const busy=[...document.querySelectorAll('.sheet')].some(x=>!x.hidden);
+    if(busy||!hasTrack)return resetIdle();
+    document.body.classList.add('art-only');$('ambient').hidden=false;
+  },120000);
+}
+document.addEventListener('pointerdown',resetIdle);
+document.addEventListener('input',resetIdle);
+$('ambient').onclick=()=>{document.body.classList.remove('art-only');$('ambient').hidden=true;resetIdle()};
+resetIdle();
+
+/* ---- PIXEL SAVER NA 5 MIN PAUZE ---- */
+let quietSince=Date.now(),lastMove=0;
+function moveSaver(){
+  const c=$('saver-clock');
+  c.style.left=5+Math.random()*75+'%';c.style.top=8+Math.random()*75+'%';
+  lastMove=Date.now();
+}
+function leaveSaver(){
+  quietSince=Date.now();$('saver').hidden=true;
+  document.body.classList.remove('art-only');$('ambient').hidden=true;resetIdle();
+}
+setInterval(()=>{
+  const on=!$('saver').hidden;
+  if(playing){quietSince=Date.now();if(on)leaveSaver();return}
+  if(!on){
+    if(!$('setup').hidden||Date.now()-quietSince<300000)return;
+    $('saver').hidden=false;moveSaver();
+  }
+  $('saver-clock').textContent=$('clock').textContent;
+  if(Date.now()-lastMove>60000)moveSaver();
+},1000);
+document.addEventListener('pointerdown',()=>{quietSince=Date.now()});
+$('saver').onclick=leaveSaver;
 
 /* ---- WAKE LOCK & INIT ---- */
 async function awake(){try{await navigator.wakeLock.request('screen')}catch{}}
