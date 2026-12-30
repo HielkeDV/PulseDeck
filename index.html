@@ -46,6 +46,12 @@ progress{
 progress::-webkit-progress-bar{background:#ffffff24;border-radius:99px}
 progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent-2),var(--accent));border-radius:99px}
 .time{display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.vol-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.vol-icon{font-size:13px;color:var(--soft);user-select:none;flex-shrink:0}
+#vol{flex:1;height:6px;appearance:none;-webkit-appearance:none;border-radius:99px;overflow:hidden;cursor:pointer;background:transparent}
+#vol::-webkit-progress-bar{background:#ffffff24;border-radius:99px}
+#vol::-webkit-progress-value{background:linear-gradient(90deg,var(--accent-2),var(--accent));border-radius:99px}
+#vol-val{font-size:12px;color:var(--soft);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
 
 .row{display:flex;justify-content:center;gap:8px;flex-wrap:nowrap;margin-top:12px}
 .row.nav{margin-top:9px;gap:6px}
@@ -56,11 +62,24 @@ button{
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   transition:transform .12s ease, background .15s ease, border-color .15s ease, color .15s ease;
 }
-button:active{transform:scale(.95)}
-.row.controls button{min-width:54px;min-height:50px;font-size:19px}
+button:active,button.pressed{
+  transform:translateY(2px) scale(.92);
+  filter:brightness(.86);
+  box-shadow:inset 0 3px 10px #00000099,0 0 0 1px #ffffff26;
+}
+.row.controls button{
+  min-width:54px;min-height:50px;font-size:19px;
+  box-shadow:0 4px 12px #00000055,inset 0 1px 0 #ffffff22;
+}
 #play{
   background:linear-gradient(135deg,var(--accent),var(--accent-2));
   color:#080a06;border-color:transparent;min-width:68px;font-size:20px;
+  box-shadow:0 6px 18px #c8ff0038,inset 0 1px 0 #ffffff66;
+}
+#play:active,#play.pressed{
+  transform:translateY(2px) scale(.92);
+  filter:brightness(.84);
+  box-shadow:inset 0 3px 12px #0000007a,0 0 0 2px #c8ff0066;
 }
 #shuf[hidden]{display:none}
 #shuf.active{
@@ -200,6 +219,11 @@ code{word-break:break-all;user-select:all;-webkit-user-select:all;color:var(--ac
     <p id="artist">Open Spotify en start een nummer</p>
     <progress id="bar" max="1" value="0"></progress>
     <div class="time"><span id="now">0:00</span><span id="end">0:00</span></div>
+    <div class="vol-row">
+      <span class="vol-icon" aria-hidden="true">🔊</span>
+      <progress id="vol" max="100" value="50" aria-label="Volume"></progress>
+      <span id="vol-val">--%</span>
+    </div>
     <div class="row controls">
       <button id="shuf" aria-label="Shuffle" hidden>⇄</button>
       <button id="prev" aria-label="Vorige">⏮︎</button>
@@ -338,6 +362,7 @@ const I18N={
     playAria:'Afspelen of pauzeren',
     nextAria:'Volgende',
     offAria:'Zwart scherm',
+    volAria:'Volume',
     searchTracksTab:'Nummers',
     searchAlbumsTab:'Albums',
     confirmRemoveHeading:'Grab verwijderen',
@@ -395,6 +420,7 @@ const I18N={
     playAria:'Play or pause',
     nextAria:'Next',
     offAria:'Black screen',
+    volAria:'Volume',
     searchTracksTab:'Tracks',
     searchAlbumsTab:'Albums',
     confirmRemoveHeading:'Remove Grab',
@@ -457,6 +483,7 @@ function applyLang(){
   $('play').setAttribute('aria-label',d.playAria);
   $('next').setAttribute('aria-label',d.nextAria);
   $('off').setAttribute('aria-label',d.offAria);
+  $('vol').setAttribute('aria-label',d.volAria);
   if(!hasTrack){
     $('title').textContent=d.nothingPlaying;
     $('artist').textContent=d.openSpotify;
@@ -519,18 +546,43 @@ async function refresh(){
     $('title').textContent=i.name;
     $('artist').textContent=i.artists?i.artists.map(a=>a.name).join(', '):i.show?.name||'';
     if($('art').getAttribute('src')!==img){$('art').src=img;$('bg').style.backgroundImage=`url("${img}")`}
+    if(typeof d?.device?.volume_percent==='number'){
+      const v=Math.max(0,Math.min(100,Math.round(d.device.volume_percent)));
+      $('vol').value=v;
+      $('vol-val').textContent=v+'%';
+    }
     pos=d.progress_ms;dur=i.duration_ms;show();
     $('play').textContent=playing?'⏸︎':'▶︎';
     $('msg').textContent='';
   }catch(e){fail(e)}
 }
-async function act(path,method,body){
-  try{await api(path,method,body);setTimeout(refresh,600)}catch(e){fail(e)}
+let refreshTimer=null;
+function scheduleRefresh(delay=200){
+  clearTimeout(refreshTimer);
+  refreshTimer=setTimeout(refresh,delay);
 }
-$('play').onclick=()=>act('/me/player/'+(playing?'pause':'play'),'PUT');
-$('next').onclick=()=>act('/me/player/next','POST');
-$('prev').onclick=()=>act('/me/player/previous','POST');
-$('shuf').onclick=()=>act('/me/player/shuffle?state='+(!shuffled),'PUT');
+async function act(path,method,body){
+  try{await api(path,method,body);scheduleRefresh(200)}catch(e){fail(e)}
+}
+function pulseButton(btn){
+  if(!btn)return;
+  btn.classList.remove('pressed');
+  void btn.offsetWidth;
+  btn.classList.add('pressed');
+  clearTimeout(btn._pressTimer);
+  btn._pressTimer=setTimeout(()=>btn.classList.remove('pressed'),190);
+}
+function bindControl(id,fn){
+  const btn=$(id);
+  const press=()=>pulseButton(btn);
+  btn.addEventListener('pointerdown',press);
+  btn.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')press()});
+  btn.onclick=()=>{press();fn()};
+}
+bindControl('play',()=>act('/me/player/'+(playing?'pause':'play'),'PUT'));
+bindControl('next',()=>act('/me/player/next','POST'));
+bindControl('prev',()=>act('/me/player/previous','POST'));
+bindControl('shuf',()=>act('/me/player/shuffle?state='+(!shuffled),'PUT'));
 
 const fmt=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 function show(){$('bar').value=dur?pos/dur:0;$('now').textContent=fmt(pos);$('end').textContent=fmt(dur)}
@@ -540,6 +592,14 @@ $('bar').onclick=e=>{
   const b=$('bar').getBoundingClientRect();
   pos=Math.round((e.clientX-b.left)/b.width*dur);show();
   act('/me/player/seek?position_ms='+pos,'PUT');
+};
+$('vol').onclick=e=>{
+  const b=$('vol').getBoundingClientRect();
+  const ratio=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));
+  const v=Math.round(ratio*100);
+  $('vol').value=v;
+  $('vol-val').textContent=v+'%';
+  act('/me/player/volume?volume_percent='+v,'PUT');
 };
 async function start(body){
   $('search').hidden=true;
