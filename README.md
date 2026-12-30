@@ -8,8 +8,8 @@ A **laptop or PC** is recommended for the initial Spotify Developer setup and Cl
 ## How to set up Spotify and run it on another device
 
 1.**Require Premium:** Make sure the user has an active **Spotify Premium** account, as playback control (`play`/`pause`/seek/device transfer) requires it.
-3. **Create a Spotify Developer app (owner):** Go to `developer.spotify.com/dashboard`, create an app, open its settings, add `https://hielkedv.github.io/PulseDeck/` under **Redirect URIs**, save, and copy the **Client ID**.
-2. **Allow other users (Developer Mode):** If someone else wants to use it while the app is in Development Mode, add their **name and Spotify account email** under **Users and Access** in the Spotify Developer Dashboard and save.
+2. **Create a Spotify Developer app (owner):** Go to `developer.spotify.com/dashboard`, create an app, open its settings, add `https://hielkedv.github.io/PulseDeck/` under **Redirect URIs**, save, and copy the **Client ID**.
+3. **Allow other users (Developer Mode):** If someone else wants to use it while the app is in Development Mode, add their **name and Spotify account email** under **Users and Access** in the Spotify Developer Dashboard and save.
 4. **Wake Spotify first:** Open the official Spotify app on a phone, speaker, or PC and start playing briefly so an active device appears.
 5. **Open and log in with PKCE:** Go to `https://hielkedv.github.io/PulseDeck/` in Safari or Chrome, paste the **Client ID**, and approve the Spotify login prompt.
 6. **Set up Quick Grabs:** Tap an empty Grab slot to pick an **Album** or **Single track**, or use **★** in Search or Playlists to pin one. Long-press a filled Grab slot to remove it after confirmation. All tokens, settings, search history, and grabs stay local in that browser's `localStorage`.
