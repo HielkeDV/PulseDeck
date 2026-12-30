@@ -241,7 +241,7 @@ body.art-only .info,body.art-only #lang-btn,body.art-only #off{display:none}
 body.art-only #art{width:min(86vw,86vh)}
 #saver{position:fixed;inset:0;z-index:6;background:#000}
 #saver[hidden]{display:none}
-#saver span{position:absolute;left:45%;top:42%;font-size:34px;font-weight:600;color:#555;font-variant-numeric:tabular-nums}
+#saver span{position:absolute;left:0;top:0;font-size:34px;font-weight:600;color:#666;font-variant-numeric:tabular-nums;white-space:nowrap;user-select:none;will-change:transform;transition:color .25s ease}
 </style>
 </head>
 <body>
@@ -1025,15 +1025,59 @@ document.addEventListener('input',resetIdle);
 $('ambient').onclick=()=>{document.body.classList.remove('art-only');$('ambient').hidden=true;resetIdle()};
 resetIdle();
 
-/* ---- PIXEL SAVER NA 5 MIN PAUZE ---- */
+/* ---- PIXEL SAVER NA 5 MIN PAUZE (DVD BOUNCE) ---- */
 let quietSince=Date.now(),lastMove=0;
-function moveSaver(){
+let saverRaf=null,saverLast=0,saverX=40,saverY=60,saverVx=88,saverVy=66,saverColorIdx=0;
+const SAVER_COLORS=['#666','#9ea6b8','#c8ff00','#39ff88','#4ea8ff','#ff8ad8','#ffb84d'];
+function applySaverColor(){
   const c=$('saver-clock');
-  c.style.left=5+Math.random()*75+'%';c.style.top=8+Math.random()*75+'%';
+  c.style.color=SAVER_COLORS[saverColorIdx%SAVER_COLORS.length];
+  saverColorIdx++;
+}
+function resetSaverPos(){
+  const wrap=$('saver'),c=$('saver-clock');
+  const maxX=Math.max(16,wrap.clientWidth-c.offsetWidth-16);
+  const maxY=Math.max(16,wrap.clientHeight-c.offsetHeight-16);
+  saverX=Math.min(Math.max(16,Math.random()*maxX),maxX);
+  saverY=Math.min(Math.max(16,Math.random()*maxY),maxY);
+  const angle=(Math.random()*0.6+0.2)*(Math.PI/2)+(Math.floor(Math.random()*4)*(Math.PI/2));
+  const speed=96;
+  saverVx=Math.cos(angle)*speed;
+  saverVy=Math.sin(angle)*speed;
+  applySaverColor();
+  c.style.transform=`translate3d(${saverX}px,${saverY}px,0)`;
   lastMove=Date.now();
+}
+function stepSaver(ts){
+  if($('saver').hidden){saverRaf=null;return}
+  if(!saverLast)saverLast=ts;
+  const dt=Math.min(0.05,(ts-saverLast)/1000);
+  saverLast=ts;
+  const wrap=$('saver'),c=$('saver-clock');
+  const maxX=Math.max(0,wrap.clientWidth-c.offsetWidth);
+  const maxY=Math.max(0,wrap.clientHeight-c.offsetHeight);
+  saverX+=saverVx*dt;
+  saverY+=saverVy*dt;
+  let bounced=false;
+  if(saverX<=0){saverX=0;saverVx=Math.abs(saverVx);bounced=true}
+  else if(saverX>=maxX){saverX=maxX;saverVx=-Math.abs(saverVx);bounced=true}
+  if(saverY<=0){saverY=0;saverVy=Math.abs(saverVy);bounced=true}
+  else if(saverY>=maxY){saverY=maxY;saverVy=-Math.abs(saverVy);bounced=true}
+  if(bounced)applySaverColor();
+  c.style.transform=`translate3d(${saverX.toFixed(1)}px,${saverY.toFixed(1)}px,0)`;
+  saverRaf=requestAnimationFrame(stepSaver);
+}
+function moveSaver(){
+  $('saver-clock').textContent=$('clock').textContent;
+  saverLast=0;
+  requestAnimationFrame(()=>{
+    resetSaverPos();
+    if(!saverRaf)saverRaf=requestAnimationFrame(stepSaver);
+  });
 }
 function leaveSaver(){
   quietSince=Date.now();$('saver').hidden=true;
+  if(saverRaf){cancelAnimationFrame(saverRaf);saverRaf=null}
   document.body.classList.remove('art-only');$('ambient').hidden=true;resetIdle();
 }
 setInterval(()=>{
